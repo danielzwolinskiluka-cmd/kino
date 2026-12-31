@@ -2,3 +2,6 @@ site/data.json
 node_modules/
 .claude/
 site/vod.json
+.data/
+site/tv.json
+site/tv-*.json

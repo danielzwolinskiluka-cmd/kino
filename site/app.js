@@ -185,7 +185,7 @@ document.addEventListener('click', e => {
   if (!b) return;
   const d = b.dataset;
   if ('close' in d) return b.closest('dialog').close();
-  if (!data || b.closest('[id^="v-"], #view-vod')) return;
+  if (!data || b.closest('[id^="v-"], [id^="t-"], #view-vod, #view-tv')) return;
   if (d.film) return openFilm(d.film);
   if (b.id === 'open-filters') { renderFilters(); return $('filters').showModal(); }
   if (d.day) { day = d.day; scrollTo(0, 0); }
@@ -227,12 +227,12 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(() => { if (data && !document.hidden) { renderDays(); renderUpdated(); } }, 6e4);
 
-// Ekran wyboru, kino albo filmy w domu: zależnie od końcówki adresu, więc działa też „wstecz”.
+// Ekran wyboru, kino, filmy w domu albo telewizja: zależnie od końcówki adresu, więc działa też „wstecz”.
 function route() {
-  const view = { '#kino': 'kino', '#w-domu': 'vod' }[location.hash] || 'home';
+  const view = { '#kino': 'kino', '#w-domu': 'vod', '#tv': 'tv' }[location.hash] || 'home';
   document.querySelectorAll('dialog[open]').forEach(d => d.close());
-  for (const v of ['home', 'kino', 'vod']) $(`view-${v}`).hidden = v !== view;
-  document.title = { home: 'Kino i filmy w domu', kino: 'Repertuar kin', vod: 'Filmy w domu' }[view];
+  for (const v of ['home', 'kino', 'vod', 'tv']) $(`view-${v}`).hidden = v !== view;
+  document.title = { home: 'Kino, filmy i telewizja', kino: 'Repertuar kin', vod: 'Filmy w domu', tv: 'Program TV' }[view];
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);

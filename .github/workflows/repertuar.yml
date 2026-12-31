@@ -34,7 +34,21 @@ jobs:
         continue-on-error: true   # awaria tej części nie może zatrzymać kina
         run: node scripts/vod.mjs
         env:
-          VOD_BUDGET_S: 240   # tyle sekund na uzupełnianie opisów i języków
+          VOD_BUDGET_S: ${{ github.event_name == 'schedule' && 240 || 30 }}   # tyle sekund na uzupełnianie opisów i języków
+      - uses: actions/cache/restore@v4
+        with:
+          path: .data/tv
+          key: tv-${{ github.run_id }}
+          restore-keys: tv-
+      - name: Pobierz program TV
+        id: tv
+        continue-on-error: true
+        run: node scripts/tv.mjs
+      - uses: actions/cache/save@v4
+        if: steps.tv.outputs.changed == 'true'
+        with:
+          path: .data/tv
+          key: tv-${{ github.run_id }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kino i filmy w domu</title>
-<meta name="description" content="Repertuar kin w Poznaniu i Gnieźnie oraz filmy i seriale z Netflix, HBO Max i Disney+">
+<title>Kino, filmy i telewizja</title>
+<meta name="description" content="Repertuar kin w Poznaniu i Gnieźnie oraz filmy i seriale z Netflix, HBO Max, Disney+ i program TV">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3f1f6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17131f" media="(prefers-color-scheme: dark)">
@@ -22,11 +22,12 @@
   <h1>Na co masz ochotę?</h1>
   <a class="tile kino" href="#kino"><b>Kino</b><span id="home-kino">Kinepolis, Plaza i Helios Gniezno</span></a>
   <a class="tile vod" href="#w-domu"><b>W domu</b><span>Netflix, HBO Max i Disney+</span></a>
+  <a class="tile tv" href="#tv"><b>Telewizja</b><span>Program TV, filmy i sport</span></a>
 </main>
 <div id="view-kino" hidden>
 <header>
   <div class="top">
-    <nav class="switch" aria-label="Dział"><a href="#kino" aria-current="page">Kino</a><a href="#w-domu">W domu</a></nav>
+    <nav class="switch" aria-label="Dział"><a href="#kino" aria-current="page">Kino</a><a href="#w-domu">W domu</a><a href="#tv">TV</a></nav>
     <span id="updated" class="updated" role="status"></span>
   </div>
   <nav id="days" aria-label="Dzień"></nav>
@@ -46,7 +47,7 @@
 <div id="view-vod" hidden>
 <header>
   <div class="top">
-    <nav class="switch" aria-label="Dział"><a href="#kino">Kino</a><a href="#w-domu" aria-current="page">W domu</a></nav>
+    <nav class="switch" aria-label="Dział"><a href="#kino">Kino</a><a href="#w-domu" aria-current="page">W domu</a><a href="#tv">TV</a></nav>
     <span id="v-updated" class="updated" role="status"></span>
   </div>
 </header>
@@ -64,11 +65,36 @@
 <main id="v-list"><p class="note">Wczytuję filmy…</p></main>
 <footer>Lista, oceny i opisy: Filmweb. Polskie wersje językowe: Upflix. Aplikacja nieoficjalna.</footer>
 </div>
+<div id="view-tv" hidden>
+<header>
+  <div class="top">
+    <nav class="switch" aria-label="Dział"><a href="#kino">Kino</a><a href="#w-domu">W domu</a><a href="#tv" aria-current="page">TV</a></nav>
+    <span id="t-updated" class="updated" role="status"></span>
+  </div>
+  <nav id="t-days" aria-label="Dzień"></nav>
+</header>
+<div class="tools">
+  <div class="search">
+    <input id="t-q" type="search" placeholder="Program, drużyna, kanał" aria-label="Szukaj w programie TV" autocomplete="off" enterkeyhint="search">
+    <button id="t-open-channels" type="button">Kanały</button>
+  </div>
+  <div id="t-when" class="segment" role="group" aria-label="Pora"></div>
+  <div id="t-cats" class="chips" role="group" aria-label="Kategoria"></div>
+  <div id="t-sports" class="chips" role="group" aria-label="Dyscyplina"></div>
+  <div id="t-active" class="active"></div>
+</div>
+<p id="t-count" class="count" role="status"></p>
+<main id="t-list"><p class="note">Wczytuję program…</p></main>
+<footer>Program: EPG.OVH. Oceny filmów: Filmweb. Aplikacja nieoficjalna.</footer>
+</div>
 <dialog id="film" aria-labelledby="film-title"></dialog>
 <dialog id="filters" aria-labelledby="filters-title"></dialog>
 <dialog id="v-title" aria-labelledby="v-title-name"></dialog>
 <dialog id="v-filters" aria-labelledby="v-filters-name"></dialog>
+<dialog id="t-show" aria-labelledby="t-show-name"></dialog>
+<dialog id="t-channels" aria-labelledby="t-channels-name"></dialog>
 <script src="app.js"></script>
 <script src="vod.js"></script>
+<script src="tv.js"></script>
 </body>
 </html>
