@@ -42,14 +42,17 @@ async function get(url, tries = 4) {
 const api = async path => JSON.parse(await get(`${API}/${path}?attr=&lang=pl_PL`)).body;
 const allow = (url, prefix) => (typeof url === 'string' && url.startsWith(prefix) ? url : null);
 
+// Zwraca null dla seansów bez polskiej wersji (np. ukraiński dubbing): te pomijamy.
 function version(e) {
   const a = e.attributeIds;
   const dub = a.find(x => x.startsWith('dubbed-lang-'))?.slice(12);
   if (dub === 'pl') return 'dubbing';
-  if (dub) return `dubbing-${dub}`;
-  if (e.languages?.voiceover?.includes('pl')) return 'lektor';
+
+  const voice = e.languages?.voiceover ?? [];
+  if (voice.includes('pl') || (a.includes('voiceover') && !voice.length)) return 'lektor';
   if (a.includes('subbed')) return 'napisy';
   if (a.includes('original-lang-pl')) return 'polski';
+  if (dub || a.some(x => x.startsWith('original-lang-'))) return null;
   return 'oryginal';
 }
 
@@ -123,7 +126,7 @@ for (const c of CINEMAS) {
   await pool(dates.filter(d => d >= today), async date => {
     const body = await api(`film-events/in-cinema/${c.id}/at-date/${date}`);
     for (const f of body.films) films[f.id] ??= f;
-    for (const e of body.events) {
+    for (const e of body.events.filter(version)) {
       shows.push({
         id: e.id, film: e.filmId, cinema: c.id, day: e.businessDay,
         time: e.eventDateTime.slice(0, 16),

@@ -2,10 +2,11 @@
 const $ = id => document.getElementById(id);
 const GRACE_MIN = 15;      // tyle minut po starcie seans jest jeszcze widoczny
 const LOW_FREE = 20;       // % wolnych miejsc, od którego pokazujemy „mało miejsc”
-const VERSIONS = { napisy: 'napisy', dubbing: 'dubbing', lektor: 'lektor', polski: 'po polsku', oryginal: 'oryginał', 'dubbing-uk': 'ukr. dubbing' };
+const VERSIONS = { napisy: 'napisy', dubbing: 'dubbing', lektor: 'lektor', polski: 'po polsku', oryginal: 'oryginał' };
 const LANGS = {
-  'Po polsku': ['polski', 'lektor'],
+  'Po polsku': ['polski'],
   'Z napisami': ['napisy'],
+  'Z lektorem': ['lektor'],
   'Dubbing': ['dubbing'],
 };
 
@@ -155,12 +156,11 @@ function renderFilters() {
   const pill = (k, v, label, on, off) => `<button type="button" class="pill" data-key="${k}" data-value="${esc(v)}" aria-pressed="${on}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
   const group = (title, k, values) => values.length ? `<fieldset><legend>${title}</legend><div class="pills">${values.map(v => pill(k, v, v, state[k].has(v), !state[k].has(v) && !available(k, v, shows))).join('')}</div></fieldset>` : '';
   const shows = upcoming().filter(s => s.day === day);
-  const used = new Set(data.shows.map(s => s.version));
   const n = visibleFilms().length;
   const top = $('filters').scrollTop;
   $('filters').innerHTML = `<div class="bar"><h2 id="filters-title">Filtry</h2><button type="button" data-close>Zamknij</button></div><div class="body">
     <fieldset><legend>Kolejność</legend><div class="pills">${[['shows', 'Najwięcej seansów'], ['time', 'Najbliższa godzina'], ['rating', 'Najlepsza ocena']].map(([v, l]) => pill('sort', v, l, state.sort === v)).join('')}</div></fieldset>
-    ${group('Język', 'lang', Object.keys(LANGS).filter(l => LANGS[l].some(v => used.has(v))))}
+    ${group('Język', 'lang', Object.keys(LANGS))}
     ${group('Gatunek', 'genre', uniq(films.flatMap(f => f.genres)))}
     ${group('Kraj produkcji', 'country', uniq(films.flatMap(f => f.countries)))}
     ${group('Format i sala', 'format', uniq(data.shows.flatMap(s => s.formats)))}
