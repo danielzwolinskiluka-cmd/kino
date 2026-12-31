@@ -2,6 +2,7 @@
 const $ = id => document.getElementById(id);
 const GRACE_MIN = 15;      // tyle minut po starcie seans jest jeszcze widoczny
 const LOW_FREE = 20;       // % wolnych miejsc, od którego pokazujemy „mało miejsc”
+const MIN_VOTES = 100;     // przy mniejszej liczbie głosów ocena jest mało wiarygodna
 const VERSIONS = { napisy: 'napisy', dubbing: 'dubbing', lektor: 'lektor', polski: 'po polsku', oryginal: 'oryginał' };
 const LANGS = {
   'Po polsku': ['polski'],
@@ -42,10 +43,16 @@ function visibleFilms() {
   for (const s of upcoming()) if (matches(s)) map.has(s.film) ? map.get(s.film).push(s) : map.set(s.film, [s]);
   const list = [...map];
   const name = ([a], [b]) => data.films[a].name.localeCompare(data.films[b].name, 'pl');
+  // Najpierw filmy z wiarygodną oceną, potem z garstką głosów, na końcu bez oceny.
+  const tier = r => !r?.rate ? 0 : r.votes < MIN_VOTES ? 1 : 2;
+  const byRating = ([a], [b]) => {
+    const x = data.films[a].rating, y = data.films[b].rating;
+    return tier(y) - tier(x) || (y?.rate ?? 0) - (x?.rate ?? 0);
+  };
   const by = {
     shows: (a, b) => b[1].length - a[1].length || name(a, b),
     time: (a, b) => a[1][0].time.localeCompare(b[1][0].time) || name(a, b),
-    rating: (a, b) => (data.films[b[0]].rating?.rate ?? 0) - (data.films[a[0]].rating?.rate ?? 0) || name(a, b),
+    rating: (a, b) => byRating(a, b) || name(a, b),
   };
   return list.sort(by[state.sort]);
 }
@@ -91,6 +98,8 @@ function renderDays() {
 function renderTools() {
   $('cinemas').innerHTML = [{ id: '', name: 'Oba kina' }, ...data.cinemas]
     .map(c => `<button type="button" data-cinema="${esc(c.id)}" aria-pressed="${state.cinema === c.id}">${esc(c.name)}</button>`).join('');
+  const top = state.sort === 'rating';
+  $('top-rated').innerHTML = `<button type="button" class="pill" data-key="sort" data-value="${top ? 'shows' : 'rating'}" aria-pressed="${top}">★ Najwyżej oceniane na Filmwebie</button>`;
   $('active').innerHTML = ['lang', 'format', 'genre', 'country'].flatMap(k => [...state[k]].map(v =>
     `<button type="button" class="pill" data-key="${k}" data-value="${esc(v)}" aria-label="Usuń filtr ${esc(v)}">${esc(v)} ✕</button>`)).join('');
 }
@@ -159,7 +168,7 @@ function renderFilters() {
   const n = visibleFilms().length;
   const top = $('filters').scrollTop;
   $('filters').innerHTML = `<div class="bar"><h2 id="filters-title">Filtry</h2><button type="button" data-close>Zamknij</button></div><div class="body">
-    <fieldset><legend>Kolejność</legend><div class="pills">${[['shows', 'Najwięcej seansów'], ['time', 'Najbliższa godzina'], ['rating', 'Najlepsza ocena']].map(([v, l]) => pill('sort', v, l, state.sort === v)).join('')}</div></fieldset>
+    <fieldset><legend>Kolejność</legend><div class="pills">${[['shows', 'Najwięcej seansów'], ['time', 'Najbliższa godzina'], ['rating', 'Najwyżej oceniane']].map(([v, l]) => pill('sort', v, l, state.sort === v)).join('')}</div></fieldset>
     ${group('Język', 'lang', Object.keys(LANGS))}
     ${group('Gatunek', 'genre', uniq(films.flatMap(f => f.genres)))}
     ${group('Kraj produkcji', 'country', uniq(films.flatMap(f => f.countries)))}

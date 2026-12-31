@@ -48,6 +48,7 @@ h1 { font-size: 26px; font-weight: 700; margin: 0; }
 .segment button:focus-visible { outline-offset: -3px; }
 .segment button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
 #active { display: flex; flex-wrap: wrap; gap: 8px; }
+#top-rated .pill { width: 100%; }
 #active:empty { display: none; }
 
 .pill { min-height: 44px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); font-weight: 500; }
