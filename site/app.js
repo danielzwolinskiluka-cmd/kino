@@ -140,11 +140,21 @@ function openFilm(id) {
   $('film').scrollTop = 0;
 }
 
+// Czy wartość filtra da jakiś film przy pozostałych wybranych filtrach, dniu, kinie i wyszukiwaniu.
+function available(key, value, shows) {
+  const chosen = state[key];
+  state[key] = new Set([value]);
+  const any = shows.some(matches);
+  state[key] = chosen;
+  return any;
+}
+
 function renderFilters() {
   const films = Object.values(data.films);
   const uniq = a => [...new Set(a)].sort((x, y) => x.localeCompare(y, 'pl'));
-  const pill = (k, v, label, on) => `<button type="button" class="pill" data-key="${k}" data-value="${esc(v)}" aria-pressed="${on}">${esc(label)}</button>`;
-  const group = (title, k, values) => values.length ? `<fieldset><legend>${title}</legend><div class="pills">${values.map(v => pill(k, v, v, state[k].has(v))).join('')}</div></fieldset>` : '';
+  const pill = (k, v, label, on, off) => `<button type="button" class="pill" data-key="${k}" data-value="${esc(v)}" aria-pressed="${on}"${off ? ' disabled' : ''}>${esc(label)}</button>`;
+  const group = (title, k, values) => values.length ? `<fieldset><legend>${title}</legend><div class="pills">${values.map(v => pill(k, v, v, state[k].has(v), !state[k].has(v) && !available(k, v, shows))).join('')}</div></fieldset>` : '';
+  const shows = upcoming().filter(s => s.day === day);
   const used = new Set(data.shows.map(s => s.version));
   const n = visibleFilms().length;
   const top = $('filters').scrollTop;
