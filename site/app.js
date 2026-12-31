@@ -4,9 +4,9 @@ const GRACE_MIN = 15;      // tyle minut po starcie seans jest jeszcze widoczny
 const LOW_FREE = 20;       // % wolnych miejsc, od którego pokazujemy „mało miejsc”
 const VERSIONS = { napisy: 'napisy', dubbing: 'dubbing', lektor: 'lektor', polski: 'po polsku', oryginal: 'oryginał', 'dubbing-uk': 'ukr. dubbing' };
 const LANGS = {
-  'Po polsku': ['dubbing', 'lektor', 'polski'],
+  'Po polsku': ['polski', 'lektor'],
   'Z napisami': ['napisy'],
-  'Po ukraińsku': ['dubbing-uk'],
+  'Dubbing': ['dubbing'],
 };
 
 let data = null;
