@@ -129,7 +129,7 @@ for (const c of CINEMAS) {
         time: e.eventDateTime.slice(0, 16),
         version: version(e),
         formats: Object.keys(FORMATS).filter(k => e.attributeIds.includes(k)).map(k => FORMATS[k]),
-        room: e.auditorium || '',
+        room: (e.auditorium || '').replace(/^Sala(?=\d)/, 'Sala '),
         free: typeof e.availabilityRatio === 'number' ? Math.round(e.availabilityRatio * 100) : null,
         sold: !!e.soldOut,
         url: e.compositeBookingLink?.blockOnlineSales ? null : allow(e.bookingLink, 'https://tickets.cinema-city.pl/'),
