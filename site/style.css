@@ -32,7 +32,7 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 0 
 .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 [hidden] { display: none !important; }
 .switch { display: flex; gap: 18px; font: 700 26px/1.1 "Barlow Condensed", "Arial Narrow", sans-serif; }
-.switch a { color: var(--muted); text-decoration: none; padding: 8px 0 6px; border-bottom: 3px solid transparent; }
+.switch a { color: var(--muted); text-decoration: none; padding: 8px 0 6px; white-space: nowrap; border-bottom: 3px solid transparent; }
 .switch a[aria-current] { color: var(--ink); border-color: var(--accent); }
 .updated { font-size: 13px; color: var(--muted); text-align: right; }
 .updated.old { color: var(--low); }
@@ -88,6 +88,10 @@ header { position: sticky; top: 0; z-index: 2; background: var(--bg); margin: 0 
 .time { display: block; font-size: 23px; font-weight: 700; }
 .show span { display: block; }
 .show .low { color: var(--low); font-weight: 600; }
+.show .price { font-weight: 600; }
+.price-notes { margin-top: 24px; }
+.price-notes ul { margin: 8px 0 0; padding-left: 18px; }
+.price-notes li { margin-bottom: 8px; }
 .show.off { opacity: .6; }
 
 .note { padding: 32px 0; text-align: center; color: var(--muted); }

@@ -1,12 +1,13 @@
 // Pobiera repertuar Kinepolis i Plazy (Cinema City) oraz Heliosa w Gnieźnie i zapisuje site/data.json.
 import fs from 'node:fs/promises';
+import { CINEMA_CITY, pdfUrl, pdfIn, cinemaCityPrice, parseHelios, heliosPrice } from './prices.mjs';
 
 const API = 'https://www.cinema-city.pl/pl/data-api-service/v1/quickbook/10103';
 const CINEMAS = [
   { id: '1081', name: 'Kinepolis' },
   { id: '1078', name: 'Plaza' },
 ];
-const HELIOS = { id: 'helios', name: 'Helios Gniezno', short: 'Helios' };
+const HELIOS = { id: 'helios', name: 'Helios Gniezno', short: 'Helios', prices: 'https://helios.pl/gniezno/kino-helios/cennik' };
 const HELIOS_API = 'https://restapi.helios.pl/api';
 const HELIOS_CINEMA = '2129a02f-c5cc-4da2-9293-daacd11c07ca';
 const CACHE = 'cache/films.json';
@@ -130,6 +131,11 @@ const films = {};
 const shows = [];
 
 for (const c of CINEMAS) {
+  const list = CINEMA_CITY[c.id];
+  const pdf = await get(list.page).then(pdfIn).catch(() => null);
+  const changed = !!pdf && pdf !== list.pdf;
+  if (changed || !pdf) console.warn(`::warning::Cennik ${c.name}: ${changed ? 'kino podmieniło plik, trzeba poprawić scripts/prices.mjs' : 'nie znaleziono odnośnika'}`);
+  c.prices = pdfUrl(pdf ?? list.pdf);
   const { dates } = await api(`dates/in-cinema/${c.id}/until/${until}`);
   await pool(dates.filter(d => d >= today), async date => {
     const body = await api(`film-events/in-cinema/${c.id}/at-date/${date}`);
@@ -143,6 +149,7 @@ for (const c of CINEMAS) {
         room: (e.auditorium || '').replace(/^Sala(?=\d)/, 'Sala '),
         free: typeof e.availabilityRatio === 'number' ? Math.round(e.availabilityRatio * 100) : null,
         sold: !!e.soldOut,
+        price: cinemaCityPrice(c.id, e.businessDay, e.attributeIds, changed),
         url: e.compositeBookingLink?.blockOnlineSales ? null : allow(e.bookingLink, 'https://tickets.cinema-city.pl/'),
       });
     }
@@ -174,6 +181,7 @@ function heliosFilm(m, name) {
   };
 }
 async function helios() {
+  const prices = await get(HELIOS.prices).then(parseHelios).catch(e => { console.warn(`::warning::Cennik Helios: ${e.message}`); return null; });
   const range = `dateTimeFrom=${today}T00:00:00&dateTimeTo=${until}T23:59:59`;
   const [screenings, events, rooms] = [await hel(`cinema/${HELIOS_CINEMA}/screening?${range}`), await hel(`cinema/${HELIOS_CINEMA}/event?${range}`), await hel(`cinema/${HELIOS_CINEMA}/screen`)];
   const room = Object.fromEntries(rooms.map(r => [r.id, r.name]));
@@ -186,7 +194,7 @@ async function helios() {
     heliosFilms[`h-${id}`] = heliosFilm(m, m.title);
     return `h-${id}`;
   })();
-  const add = (filmId, x, id, from, kind, print) => {
+  const add = (filmId, x, id, from, kind, print, count) => {
     if (!kind) return;
     const late = Number(from.slice(11, 13)) < 4;   // seans po północy należy do poprzedniego wieczoru
     const seats = x.maxOccupancy, sold = seats > 0 && x.audience >= seats;
@@ -195,6 +203,7 @@ async function helios() {
       day: late ? new Date(Date.parse(from.slice(0, 10)) - 864e5).toISOString().slice(0, 10) : from.slice(0, 10),
       version: kind, formats: /3D/i.test(print) ? ['3D'] : [], room: room[x.screenId] ?? '',
       free: seats > 0 && x.audience != null ? Math.max(0, Math.round((1 - x.audience / seats) * 100)) : null, sold,
+      price: heliosPrice(prices, x, from.slice(0, 10), count),
       url: `https://bilety.helios.pl/screen/${encodeURIComponent(id)}?cinemaId=${HELIOS_CINEMA}`,
     });
   };
@@ -210,7 +219,7 @@ async function helios() {
       for (const i of items) all.push(movies[i.movieId] ??= await hel(`movie/${i.movieId}`));
       if (all.every(m => m.country?.trim() === 'Polska')) kind = 'polski';
     }
-    add(id, x, x.screeningId, x.timeFrom, kind, items[0]?.printType ?? '');
+    add(id, x, x.screeningId, x.timeFrom, kind, items[0]?.printType ?? '', items.length);
   }
   if (!found.length) throw new Error('brak seansów');
   return found;

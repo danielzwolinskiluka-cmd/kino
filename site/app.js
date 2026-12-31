@@ -66,18 +66,41 @@ function rating(f, link) {
   return `<p class="rating">${link ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${text}</a>` : text}</p>`;
 }
 
+// Cena przy zakupie dziś: w Heliosie zależy od tego, ile dni zostało do seansu.
+const zl = n => `${n.toLocaleString('pl-PL', { minimumFractionDigits: 2 })}\u00a0zł`;
+function price(s, full) {
+  const p = s.price;
+  if (!p) return full ? 'cena na stronie kina' : '';
+  const left = Math.max(0, Math.round((Date.parse(s.time.slice(0, 10)) - Date.parse(today())) / 864e5));
+  const n = p.steps ? (p.steps.find(([d]) => left >= d) ?? p.steps.at(-1))[1] : p.n;
+  return `${p.about ? 'ok. ' : p.from ? 'od ' : ''}${zl(n)}${full && p.u ? `, ulg.\u00a0${zl(p.u)}` : ''}`;
+}
+function priceNotes(shows) {
+  const notes = data.cinemas.filter(c => c.prices && shows.some(s => s.cinema === c.id)).map(c => {
+    const own = shows.filter(s => s.cinema === c.id), any = f => own.some(s => s.price && f(s.price)), text = [];
+    if (any(p => p.steps)) text.push('cena przy zakupie dziś, im wcześniej kupisz, tym taniej.');
+    if (c.id === 'helios') text.push('Przez internet kino dolicza 1,50 zł do biletu.');
+    if (any(p => p.from)) text.push('„Od” oznacza zwykły fotel, za wygodniejszy dopłacasz 3–10 zł.');
+    if (any(p => p.about)) text.push('„Ok.” oznacza, że cena może być inna niż w cenniku.');
+    if (own.some(s => s.formats.includes('3D'))) text.push('Okulary 3D kosztują dodatkowo.');
+    return `<li><b>${esc(c.name)}:</b> ${text.join(' ')} <a href="${esc(c.prices)}" target="_blank" rel="noopener">Cennik kina</a></li>`;
+  });
+  return notes.length ? `<div class="price-notes"><h3>Ceny biletów</h3><p>Ceny pochodzą z cenników kin. Ostateczną zobaczysz przed zapłatą. Bilet ulgowy w Kinepolis i Plazie: dzieci do 12 lat, uczniowie do 19, studenci do 26 i seniorzy od 60 lat.</p><ul>${notes.join('')}</ul></div>` : '';
+}
+
 function show(s, full) {
   const started = s.time < warsaw(Date.now());
   const lines = [[VERSIONS[s.version] || s.version, ...s.formats].join(', ')];
   if (full && s.room) lines.push(s.room);
+  const cost = price(s, full);
   let seats = '';
   if (s.sold) seats = '<span class="low">wyprzedane</span>';
   else if (started) seats = '<span>już się zaczął</span>';
   else if (s.free !== null && s.free < LOW_FREE) seats = `<span class="low">mało miejsc${full ? ` (ok. ${s.free}%)` : ''}</span>`;
   else if (full && s.free !== null) seats = `<span>wolne ok. ${s.free}%</span>`;
-  const inner = `<span class="time">${s.time.slice(11)}</span>${lines.map(l => `<span>${esc(l)}</span>`).join('')}${seats}`;
+  const inner = `<span class="time">${s.time.slice(11)}</span>${lines.map(l => `<span>${esc(l)}</span>`).join('')}${cost ? `<span class="price">${esc(cost)}</span>` : ''}${seats}`;
   return s.url && !s.sold
-    ? `<a class="show${started ? ' off' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="Kup bilet: ${esc(data.films[s.film].name)}, ${s.time.slice(11)}, ${esc(lines.join(', '))}">${inner}</a>`
+    ? `<a class="show${started ? ' off' : ''}" href="${esc(s.url)}" target="_blank" rel="noopener" aria-label="Kup bilet: ${esc(data.films[s.film].name)}, ${s.time.slice(11)}, ${esc([...lines, cost].filter(Boolean).join(', '))}">${inner}</a>`
     : `<div class="show off">${inner}</div>`;
 }
 const byCinema = (shows, full) => data.cinemas.map(c => {
@@ -145,7 +168,7 @@ function openFilm(id) {
     <p class="synopsis">${f.synopsis ? esc(f.synopsis) : 'Kino nie podało jeszcze opisu.'}</p>
     ${f.cast ? `<p>Obsada: ${esc(f.cast)}</p>` : ''}
     <h2>Bilety: ${esc(day === today() ? 'dziś' : fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>
-    ${byCinema(shows, true)}</div>`;
+    ${byCinema(shows, true)}${priceNotes(shows)}</div>`;
   $('film').showModal();
   $('film').scrollTop = 0;
 }

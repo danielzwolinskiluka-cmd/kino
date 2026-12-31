@@ -1,5 +1,5 @@
 // Najpierw sieć, a bez zasięgu ostatnio pobrana wersja.
-const CACHE = 'kino-4';
+const CACHE = 'kino-5';
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(
