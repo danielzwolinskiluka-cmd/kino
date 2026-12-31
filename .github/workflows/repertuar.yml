@@ -1,0 +1,49 @@
+name: Repertuar
+
+on:
+  schedule:
+    - cron: '7,37 4-22 * * *'
+  push:
+    branches: [main]
+    paths-ignore: ['cache/**', 'README.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pobierz repertuar
+        run: node scripts/fetch.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
+      # Zapis opisów nowych filmów. Te commity utrzymują też repozytorium aktywne,
+      # bo GitHub wyłącza harmonogram po 60 dniach bez zmian.
+      - name: Zapisz opisy filmów
+        run: |
+          git add cache
+          git diff --cached --quiet && exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Aktualizacja opisów filmów'
+          git pull --rebase origin main
+          git push
