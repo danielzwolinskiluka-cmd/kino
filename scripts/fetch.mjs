@@ -1,4 +1,4 @@
-// Pobiera repertuar Kinepolis i Plazy z serwisu Cinema City i zapisuje site/data.json.
+// Pobiera repertuar Kinepolis i Plazy (Cinema City) oraz Heliosa w Gnieźnie i zapisuje site/data.json.
 import fs from 'node:fs/promises';
 
 const API = 'https://www.cinema-city.pl/pl/data-api-service/v1/quickbook/10103';
@@ -6,6 +6,9 @@ const CINEMAS = [
   { id: '1081', name: 'Kinepolis' },
   { id: '1078', name: 'Plaza' },
 ];
+const HELIOS = { id: 'helios', name: 'Helios Gniezno', short: 'Helios' };
+const HELIOS_API = 'https://restapi.helios.pl/api';
+const HELIOS_CINEMA = '2129a02f-c5cc-4da2-9293-daacd11c07ca';
 const CACHE = 'cache/films.json';
 const DETAILS_MAX_AGE_DAYS = 7;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
@@ -116,6 +119,11 @@ async function rating(name, year, cast, old) {
   }
 }
 
+const stars = r => (r?.id ? {
+  rate: r.rate, votes: r.votes,
+  url: `https://www.filmweb.pl/film/${encodeURIComponent(r.title.replace(/[\s/?#]+/g, '+')).replace(/%2B/g, '+')}-${r.year}-${r.id}`,
+} : null);
+
 const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' });
 const until = new Date(Date.now() + 365 * 864e5).toISOString().slice(0, 10);
 const films = {};
@@ -143,10 +151,86 @@ for (const c of CINEMAS) {
 // Pusty wynik oznacza awarię źródła: lepiej zostawić poprzednią wersję strony.
 for (const c of CINEMAS) if (!shows.some(s => s.cinema === c.id)) throw new Error(`Brak seansów: ${c.name}`);
 
+// --- Helios Gniezno ---
+const heliosFilms = {};
+const GENRES = { 'science fiction': 'Sci-Fi', biograficzny: 'Biografia', koncert: 'Wydarzenie muzyczne' };
+const hel = async path => { await sleep(200); return JSON.parse(await get(`${HELIOS_API}/${path}`)); };
+function heliosVersion(text) {
+  if (/ukr/i.test(text)) return null;
+  return /dub/i.test(text) ? 'dubbing' : /lek/i.test(text) ? 'lektor' : /nap/i.test(text) ? 'napisy' : 'oryginal';
+}
+function heliosFilm(m, name) {
+  const image = [...(m.posters ?? []), ...(m.pictures ?? [])].find(u => u?.startsWith('https://movies.helios.pl/')) ?? null;
+  const video = m.trailers?.[0]?.match(/youtu.*\/([\w-]{11})$/)?.[1];
+  return {
+    name: name.trim(), length: m.duration || null, year: m.yearOfProduction || '', poster: image && encodeURI(image),
+    trailer: video ? `https://www.youtube.com/watch?v=${video}` : null,
+    details: {
+      fetched: new Date().toISOString().slice(0, 10), synopsis: (m.description || '').trim(),
+      countries: (m.country || '').replace('Republika Czeska', 'Czechy').split(',').map(s => s.trim()).filter(s => s && s !== 'Inne'),
+      directors: (m.director || '').trim(), cast: (m.filmCast || '').replace(/\s+,/g, ',').trim(),
+      genres: (m.genres ?? []).map(g => g.name.trim()).filter(g => g !== 'różne').map(g => GENRES[g] ?? g[0].toUpperCase() + g.slice(1)),
+    },
+  };
+}
+async function helios() {
+  const range = `dateTimeFrom=${today}T00:00:00&dateTimeTo=${until}T23:59:59`;
+  const [screenings, events, rooms] = [await hel(`cinema/${HELIOS_CINEMA}/screening?${range}`), await hel(`cinema/${HELIOS_CINEMA}/event?${range}`), await hel(`cinema/${HELIOS_CINEMA}/screen`)];
+  const room = Object.fromEntries(rooms.map(r => [r.id, r.name]));
+  const found = [], movies = {}, ids = {};
+  // Film grany też w Poznaniu ma być jedną pozycją, więc łączymy po tytule i roku.
+  const film = async id => ids[id] ??= await (async () => {
+    const m = movies[id] ??= await hel(`movie/${id}`);
+    const same = Object.values(films).find(f => norm(f.name) === norm(m.title) && (!m.yearOfProduction || !f.releaseYear || Math.abs(m.yearOfProduction - f.releaseYear) <= 1));
+    if (same) return same.id;
+    heliosFilms[`h-${id}`] = heliosFilm(m, m.title);
+    return `h-${id}`;
+  })();
+  const add = (filmId, x, id, from, kind, print) => {
+    if (!kind) return;
+    const late = Number(from.slice(11, 13)) < 4;   // seans po północy należy do poprzedniego wieczoru
+    const seats = x.maxOccupancy, sold = seats > 0 && x.audience >= seats;
+    found.push({
+      id, film: filmId, cinema: HELIOS.id, time: from.slice(0, 16),
+      day: late ? new Date(Date.parse(from.slice(0, 10)) - 864e5).toISOString().slice(0, 10) : from.slice(0, 10),
+      version: kind, formats: /3D/i.test(print) ? ['3D'] : [], room: room[x.screenId] ?? '',
+      free: seats > 0 && x.audience != null ? Math.max(0, Math.round((1 - x.audience / seats) * 100)) : null, sold,
+      url: `https://bilety.helios.pl/screen/${encodeURIComponent(id)}?cinemaId=${HELIOS_CINEMA}`,
+    });
+  };
+  for (const x of screenings) add(await film(x.movieId), x, x.id, x.screeningTimeFrom, heliosVersion(`${x.speakingType} ${x.release}`), x.printType);
+  for (const x of events) {
+    // Pokaz jednego filmu dopisujemy do tego filmu, a maraton jest osobną pozycją.
+    const items = x.items ?? [], one = items.length === 1 && items[0].movieId;
+    const id = one ? await film(one) : `h-${x.id}`;
+    if (!one) heliosFilms[id] = heliosFilm(x, x.name);
+    let kind = heliosVersion(`${items.map(i => i.speakingType).join(' ')} ${x.release}`);
+    if (!one && kind === 'oryginal' && items.length) {
+      const all = [];
+      for (const i of items) all.push(movies[i.movieId] ??= await hel(`movie/${i.movieId}`));
+      if (all.every(m => m.country?.trim() === 'Polska')) kind = 'polski';
+    }
+    add(id, x, x.screeningId, x.timeFrom, kind, items[0]?.printType ?? '');
+  }
+  if (!found.length) throw new Error('brak seansów');
+  return found;
+}
+let heliosOk = false;
+try { shows.push(...await helios()); heliosOk = true; } catch (e) { console.warn(`Helios: ${e.message}`); }
+
 const cache = await fs.readFile(CACHE, 'utf8').then(JSON.parse).catch(() => ({}));
 const nextCache = {};
 const out = {};
 await pool(new Set(shows.map(s => s.film)), async id => {
+  const h = heliosFilms[id];
+  if (h) {
+    const d = h.details;
+    const fwb = await rating(h.name, h.year, d.cast, cache[id]?.filmweb);
+    nextCache[id] = { fetched: d.fetched, filmweb: fwb };
+    const { fetched, ...info } = d;
+    out[id] = { name: h.name, length: h.length, year: h.year, poster: h.poster, posterLarge: h.poster, trailer: h.trailer, link: 'https://helios.pl/gniezno/kino-helios/repertuar', ...info, rating: stars(fwb) };
+    return;
+  }
   const f = films[id];
   if (!f) return;
   let d = cache[id];
@@ -165,10 +249,7 @@ await pool(new Set(shows.map(s => s.film)), async id => {
     trailer: allow(f.videoLink, 'https://'), link: allow(f.link, 'https://www.cinema-city.pl/'),
     synopsis: d?.synopsis ?? '', countries: d?.countries ?? [], directors: d?.directors ?? '',
     cast: d?.cast ?? '', genres: d?.genres ?? [],
-    rating: fwb?.id ? {
-      rate: fwb.rate, votes: fwb.votes,
-      url: `https://www.filmweb.pl/film/${encodeURIComponent(fwb.title.replace(/[\s/?#]+/g, '+')).replace(/%2B/g, '+')}-${fwb.year}-${fwb.id}`,
-    } : null,
+    rating: stars(fwb),
   };
 });
 
@@ -178,7 +259,7 @@ for (const s of shows) if (s.version === 'oryginal' && out[s.film]?.countries.jo
 await fs.mkdir('cache', { recursive: true });
 await fs.writeFile(CACHE, JSON.stringify(Object.fromEntries(Object.entries(nextCache).sort()), null, 1) + '\n');
 await fs.writeFile('site/data.json', JSON.stringify({
-  updated: new Date().toISOString(), cinemas: CINEMAS, films: out,
+  updated: new Date().toISOString(), cinemas: heliosOk ? [...CINEMAS, HELIOS] : CINEMAS, films: out,
   shows: shows.filter(s => out[s.film]).sort((a, b) => a.time.localeCompare(b.time)),
 }));
-console.log(`Filmy: ${Object.keys(out).length}, seanse: ${shows.length}`);
+console.log(`Filmy: ${Object.keys(out).length}, seanse: ${shows.length}, w tym Helios: ${shows.filter(s => s.cinema === HELIOS.id).length}`);

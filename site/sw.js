@@ -1,8 +1,9 @@
 // Najpierw sieć, a bez zasięgu ostatnio pobrana wersja.
-const CACHE = 'kino-1';
+const CACHE = 'kino-3';
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'style.css', 'app.js', 'data.json', 'manifest.webmanifest'])));
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(
+    ['./', 'style.css', 'app.js', 'vod.js', 'data.json', 'manifest.webmanifest'].map(f => c.add(f)))));
 });
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('kino-') && k !== CACHE).map(k => caches.delete(k)))).then(() => clients.claim())));

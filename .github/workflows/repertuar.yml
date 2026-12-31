@@ -19,7 +19,7 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -30,6 +30,11 @@ jobs:
           node-version: 22
       - name: Pobierz repertuar
         run: node scripts/fetch.mjs
+      - name: Pobierz filmy i seriale
+        continue-on-error: true   # awaria tej części nie może zatrzymać kina
+        run: node scripts/vod.mjs
+        env:
+          VOD_BUDGET_S: 240   # tyle sekund na uzupełnianie opisów i języków
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -44,6 +49,6 @@ jobs:
           git diff --cached --quiet && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Aktualizacja opisów filmów'
+          git commit -m 'Aktualizacja opisów i wersji językowych'
           git pull --rebase origin main
           git push

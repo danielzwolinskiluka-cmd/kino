@@ -96,8 +96,8 @@ function renderDays() {
 }
 
 function renderTools() {
-  $('cinemas').innerHTML = [{ id: '', name: 'Oba kina' }, ...data.cinemas]
-    .map(c => `<button type="button" data-cinema="${esc(c.id)}" aria-pressed="${state.cinema === c.id}">${esc(c.name)}</button>`).join('');
+  $('cinemas').innerHTML = [{ id: '', name: 'Wszystkie' }, ...data.cinemas]
+    .map(c => `<button type="button" data-cinema="${esc(c.id)}" aria-pressed="${state.cinema === c.id}">${esc(c.short ?? c.name)}</button>`).join('');
   const top = state.sort === 'rating';
   $('top-rated').innerHTML = `<button type="button" class="pill" data-key="sort" data-value="${top ? 'shows' : 'rating'}" aria-pressed="${top}">★ Najwyżej oceniane na Filmwebie</button>`;
   $('active').innerHTML = ['lang', 'format', 'genre', 'country'].flatMap(k => [...state[k]].map(v =>
@@ -182,9 +182,10 @@ function setCinema(id) { state.cinema = id; try { localStorage.setItem('cinema',
 document.addEventListener('click', e => {
   if (e.target.matches('dialog')) return e.target.close();   // dotknięcie tła
   const b = e.target.closest('button');
-  if (!b || !data) return;
+  if (!b) return;
   const d = b.dataset;
   if ('close' in d) return b.closest('dialog').close();
+  if (!data || b.closest('[id^="v-"], #view-vod')) return;
   if (d.film) return openFilm(d.film);
   if (b.id === 'open-filters') { renderFilters(); return $('filters').showModal(); }
   if (d.day) { day = d.day; scrollTo(0, 0); }
@@ -212,6 +213,7 @@ async function load() {
     const r = await fetch('data.json', { cache: 'no-cache' });
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
+    if (!data.cinemas.some(c => c.id === state.cinema)) state.cinema = '';
     loadedAt = Date.now();
     render();
   } catch {
@@ -224,4 +226,16 @@ document.addEventListener('visibilitychange', () => {
   if (Date.now() - loadedAt > 5 * 6e4) load(); else if (data) render();
 });
 setInterval(() => { if (data && !document.hidden) { renderDays(); renderUpdated(); } }, 6e4);
+
+// Ekran wyboru, kino albo filmy w domu: zależnie od końcówki adresu, więc działa też „wstecz”.
+function route() {
+  const view = { '#kino': 'kino', '#w-domu': 'vod' }[location.hash] || 'home';
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  for (const v of ['home', 'kino', 'vod']) $(`view-${v}`).hidden = v !== view;
+  document.title = { home: 'Kino i filmy w domu', kino: 'Repertuar kin', vod: 'Filmy w domu' }[view];
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+route();
+
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
